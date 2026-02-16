@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Http\Request;
+use App\Enums\ColorScheme;
+use Carbon\Carbon;
 use Ramsey\Uuid\Uuid;
+use App\Enums\ExpiryOption;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class Paste extends Model
 {
@@ -17,6 +21,12 @@ class Paste extends Model
      * @var string
      */
     protected $table = 'pastes';
+
+    protected $casts = [
+        'expiry' => ExpiryOption::class,  
+        'color_scheme' => ColorScheme::class,
+        'custom_expiry' => 'immutable_datetime', 
+    ];
 
     public static function fromRequest(Request $request): self
     {
@@ -35,6 +45,9 @@ class Paste extends Model
     {
         $paste->code = $request->get('code');
         $paste->hash = Uuid::uuid4()->toString();
+        $paste->expires_at = self::parseExpiry($request);
+        $paste->color_scheme = $request->input('color_scheme');
+        $paste->password = self::hashPasswordIfProvided($request);
 
         $paste->save();
 
@@ -47,5 +60,25 @@ class Paste extends Model
     public function getRouteKeyName(): string
     {
         return 'hash';
+    }
+
+    private static function parseExpiry(Request $request): ?Carbon
+    {
+        return match ($request->input('expiry')) {
+            '1_hour' => now()->addHour(),
+            '1_day' => now()->addDay(),
+            '1_week' => now()->addWeek(),
+            'custom' => $request->filled('custom_expiry') 
+                ? Carbon::parse($request->input('custom_expiry')) 
+                : null,
+            default => null,
+        };
+    }
+
+    private static function hashPasswordIfProvided(Request $request): ?string
+    {
+        return $request->filled('password') 
+            ? Hash::make($request->password) 
+            : null;
     }
 }

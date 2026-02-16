@@ -2,7 +2,10 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\ColorScheme;
+use App\Enums\ExpiryOption;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rules\Enum;
 
 class PasteRequest extends FormRequest
 {
@@ -21,6 +24,10 @@ class PasteRequest extends FormRequest
     {
         return [
             'code' => 'required|max:50000',
+            'color_scheme' => ['nullable', new Enum(ColorScheme::class)],
+            'expiry' => ['nullable', new Enum(ExpiryOption::class)],
+            'custom_expiry' => 'nullable|date',
+            'password' => 'nullable|string|min:6',
         ];
     }
 }
